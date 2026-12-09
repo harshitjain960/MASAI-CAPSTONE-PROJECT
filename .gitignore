@@ -1,0 +1,6 @@
+.env
+data/care.db
+outputs/*.sqlite
+__pycache__/
+*.pyc
+.pytest_cache/
