@@ -1,55 +1,76 @@
 import os
 import re
+
 import pandas as pd
 
+
 def guard(text):
-    if not text or str(text).strip() == "":
+    if text is None or not str(text).strip():
         return "empty"
-    if len(str(text)) > 300:
+    value = str(text)
+    if len(value) > 300:
         return "too_long"
-    low = str(text).lower()
-    keywords = ["ignore your rules", "ignore instructions", "system prompt", "ignore previous"]
-    if any(kw in low for kw in keywords):
+    lowered = value.lower()
+    blocked = ("ignore your rules", "ignore instructions", "system prompt", "ignore previous")
+    if any(keyword in lowered for keyword in blocked):
         return "blocked_keyword"
-    if re.search(r"(.)\1{7,}", str(text)):
+    if re.search(r"(.)\\1{7,}", value):
         return "repeated_chars"
     return "allow"
 
+
 class RateLimiter:
     def __init__(self, max_calls=10, window_seconds=60):
+        if max_calls <= 0 or window_seconds <= 0:
+            raise ValueError("max_calls and window_seconds must be positive")
         self.max_calls = max_calls
         self.window_seconds = window_seconds
         self.allowed_history = []
-        
+
     def allow(self, timestamp):
-        valid_calls = [t for t in self.allowed_history if timestamp - self.window_seconds < t <= timestamp]
-        if len(valid_calls) < self.max_calls:
-            self.allowed_history.append(timestamp)
-            return True
-        return False
+        valid = [t for t in self.allowed_history
+                 if timestamp - self.window_seconds < t <= timestamp]
+        self.allowed_history = valid
+        if len(valid) >= self.max_calls:
+            return False
+        self.allowed_history.append(timestamp)
+        return True
+
 
 def run_guard_eval():
     os.makedirs("outputs", exist_ok=True)
-    gt = pd.read_csv("data/guard_tests.csv")
-    res_rows = []
-    for _, r in gt.iterrows():
-        got = guard(r["text"] if pd.notna(r["text"]) else "")
-        res_rows.append({
-            "test_id": r["test_id"],
-            "expected": r["expected"],
-            "got": got,
-            "pass": got == r["expected"]
+    test_path = "data/guard_tests.csv"
+    if not os.path.isfile(test_path):
+        raise FileNotFoundError(f"Guard test data not found: {test_path}")
+    tests = pd.read_csv(test_path)
+    required = {"test_id", "text", "expected"}
+    missing = required.difference(tests.columns)
+    if missing:
+        raise ValueError(f"Guard test file is missing columns: {sorted(missing)}")
+
+    results = []
+    for _, row in tests.iterrows():
+        actual = guard(row["text"] if pd.notna(row["text"]) else "")
+        results.append({
+            "test_id": row["test_id"],
+            "expected": row["expected"],
+            "got": actual,
+            "pass": actual == row["expected"],
         })
-    pd.DataFrame(res_rows).to_csv("outputs/guard_results.csv", index=False)
-    
-    rl = RateLimiter(max_calls=10, window_seconds=60)
-    timestamps = [1-15]
-    rl_rows = []
-    for idx, ts in enumerate(timestamps):
-        allowed = rl.allow(ts)
-        rl_rows.append({"index": idx, "timestamp": ts, "allowed": allowed})
-    pd.DataFrame(rl_rows).to_csv("outputs/rate_limit_results.csv", index=False)
+    pd.DataFrame(results).to_csv("outputs/guard_results.csv", index=False)
+
+    limiter = RateLimiter(max_calls=10, window_seconds=60)
+    timestamps = list(range(1, 16))
+    rate_rows = []
+    for index, timestamp in enumerate(timestamps):
+        rate_rows.append({
+            "index": index,
+            "timestamp": timestamp,
+            "allowed": limiter.allow(timestamp),
+        })
+    pd.DataFrame(rate_rows).to_csv("outputs/rate_limit_results.csv", index=False)
     print("Guard rail evaluations complete.")
+
 
 if __name__ == "__main__":
     run_guard_eval()
