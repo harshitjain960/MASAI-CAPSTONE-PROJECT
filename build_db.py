@@ -1,81 +1,119 @@
+"""Build the SQLite database from the generated/clean project CSV files."""
 import os
 import sqlite3
+
 import pandas as pd
+
+
+def _load_csv(names):
+    for name in names:
+        for folder in ("data/clean", "data/raw", "data"):
+            path = os.path.join(folder, name)
+            if os.path.isfile(path) and os.path.getsize(path) > 0:
+                return pd.read_csv(path)
+    return pd.DataFrame()
+
+
+def _rename_available(frame, aliases):
+    """Rename a source alias only when the target column is not already present."""
+    frame = frame.copy()
+    for target, candidates in aliases.items():
+        if target not in frame.columns:
+            for candidate in candidates:
+                if candidate in frame.columns:
+                    frame = frame.rename(columns={candidate: target})
+                    break
+    return frame
+
+
+def _write(frame, table, conn, required=()):
+    if frame.empty:
+        return frame
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        raise ValueError(f"{table} input is missing required columns: {missing}")
+    frame.to_sql(table, conn, if_exists="append", index=False)
+    return frame
+
 
 def build_database():
     os.makedirs("data", exist_ok=True)
     db_path = "data/care.db"
-    
     if os.path.exists(db_path):
         os.remove(db_path)
-        
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-    
-    with open("schema.sql", "r") as f:
-        schema_sql = f.read()
-    cursor.executescript(schema_sql)
-    conn.commit()
-    
-    # Helper to find and load valid CSV
-    def load_df(names):
-        for name in names:
-            for folder in ["data/clean/", "data/raw/", "data/"]:
-                path = os.path.join(folder, name)
-                if os.path.exists(path) and os.path.getsize(path) > 0:
-                    return pd.read_csv(path)
-        return pd.DataFrame()
 
-    # 1. Populate Plans
-    plans_df = load_df(["plans.csv"])
-    if not plans_df.empty:
-        cols = [c for c in ["plan_id", "plan_name", "monthly_fee_inr", "data_limit_gb", "voice_minutes_limit", "sms_limit"] if c in plans_df.columns]
-        plans_df = plans_df[cols].drop_duplicates(subset=["plan_id"])
-        plans_df.to_sql("plans", conn, if_exists="append", index=False)
-    valid_plan_ids = set(plans_df["plan_id"].dropna().unique()) if not plans_df.empty and "plan_id" in plans_df.columns else set()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        with open("schema.sql", "r", encoding="utf-8") as handle:
+            conn.executescript(handle.read())
 
-    # 2. Populate Agents
-    agents_df = load_df(["agents.csv"])
-    if not agents_df.empty:
-        cols = [c for c in ["agent_id", "agent_name", "department", "location"] if c in agents_df.columns]
-        agents_df = agents_df[cols].drop_duplicates(subset=["agent_id"])
-        agents_df.to_sql("agents", conn, if_exists="append", index=False)
-    valid_agent_ids = set(agents_df["agent_id"].dropna().unique()) if not agents_df.empty and "agent_id" in agents_df.columns else set()
+        plans = _rename_available(_load_csv(["plans.csv"]), {
+            "monthly_fee_inr": ["monthly_price_inr"],
+            "data_limit_gb": ["data_cap_gb"],
+        })
+        plans = plans[[c for c in (
+            "plan_id", "plan_name", "monthly_fee_inr", "data_limit_gb",
+            "voice_minutes_limit", "sms_limit"
+        ) if c in plans.columns]].drop_duplicates("plan_id")
+        _write(plans, "plans", conn, ("plan_id",))
+        valid_plans = set(plans["plan_id"].dropna())
 
-    # 3. Populate Subscribers
-    subs_df = load_df(["subscribers.csv", "subscribers_raw.csv"])
-    if not subs_df.empty:
-        cols = [c for c in ["subscriber_id", "name", "email", "city", "plan_id", "signup_date", "status"] if c in subs_df.columns]
-        subs_df = subs_df[cols].drop_duplicates(subset=["subscriber_id"]).copy()
-        if valid_plan_ids and "plan_id" in subs_df.columns:
-            subs_df = subs_df[subs_df["plan_id"].isin(valid_plan_ids)]
-        subs_df.to_sql("subscribers", conn, if_exists="append", index=False)
-    valid_sub_ids = set(subs_df["subscriber_id"].dropna().unique()) if not subs_df.empty and "subscriber_id" in subs_df.columns else set()
+        agents = _rename_available(_load_csv(["agents.csv"]), {
+            "location": ["city"],
+        })
+        agents = agents[[c for c in (
+            "agent_id", "agent_name", "department", "location"
+        ) if c in agents.columns]].drop_duplicates("agent_id")
+        _write(agents, "agents", conn, ("agent_id",))
+        valid_agents = set(agents["agent_id"].dropna())
 
-    # 4. Populate Tickets
-    tickets_df = load_df(["tickets.csv", "tickets_raw.csv"])
-    if not tickets_df.empty:
-        cols = [c for c in ["ticket_id", "subscriber_id", "agent_id", "category", "urgency", "status", "resolution_hours", "created_at", "text"] if c in tickets_df.columns]
-        tickets_df = tickets_df[cols].drop_duplicates(subset=["ticket_id"]).copy()
-        if valid_sub_ids and "subscriber_id" in tickets_df.columns:
-            tickets_df = tickets_df[tickets_df["subscriber_id"].isin(valid_sub_ids)]
-        if valid_agent_ids and "agent_id" in tickets_df.columns:
-            tickets_df = tickets_df[tickets_df["agent_id"].isin(valid_agent_ids)]
-        tickets_df.to_sql("tickets", conn, if_exists="append", index=False)
+        subscribers = _load_csv(["subscribers.csv", "subscribers_raw.csv", "raw_subscribers.csv"])
+        if not subscribers.empty:
+            if "status" not in subscribers.columns and "churned" in subscribers.columns:
+                churned = pd.to_numeric(subscribers["churned"], errors="coerce").fillna(0)
+                subscribers["status"] = churned.map(lambda value: "cancelled" if value else "active")
+            cols = ["subscriber_id", "name", "email", "city", "plan_id", "signup_date", "status"]
+            subscribers = subscribers[[c for c in cols if c in subscribers.columns]]
+            subscribers = subscribers.drop_duplicates("subscriber_id", keep="last")
+            if valid_plans and "plan_id" in subscribers.columns:
+                subscribers = subscribers[subscribers["plan_id"].isin(valid_plans)]
+            _write(subscribers, "subscribers", conn, ("subscriber_id",))
+        valid_subs = set(subscribers["subscriber_id"].dropna()) if not subscribers.empty else set()
 
-    # 5. Populate Monthly Usage
-    usage_df = load_df(["monthly_usage.csv", "monthly_usage_raw.csv"])
-    if not usage_df.empty:
-        cols = [c for c in ["subscriber_id", "month", "data_used_gb", "voice_minutes", "sms_count", "overage_charges_inr"] if c in usage_df.columns]
-        usage_df = usage_df[cols].drop_duplicates().copy()
-        if valid_sub_ids and "subscriber_id" in usage_df.columns:
-            usage_df = usage_df[usage_df["subscriber_id"].isin(valid_sub_ids)]
-        usage_df.to_sql("monthly_usage", conn, if_exists="append", index=False)
+        tickets = _load_csv(["tickets.csv", "tickets_raw.csv"])
+        if not tickets.empty:
+            if "urgency" not in tickets.columns and "priority" in tickets.columns:
+                tickets["urgency"] = tickets["priority"].map(
+                    {"High": "urgent", "Medium": "normal", "Low": "low"}
+                ).fillna("normal")
+            cols = ["ticket_id", "subscriber_id", "agent_id", "category", "urgency",
+                    "status", "resolution_hours", "created_at", "text"]
+            tickets = tickets[[c for c in cols if c in tickets.columns]]
+            tickets = tickets.drop_duplicates("ticket_id", keep="last")
+            if valid_subs and "subscriber_id" in tickets.columns:
+                tickets = tickets[tickets["subscriber_id"].isin(valid_subs)]
+            if valid_agents and "agent_id" in tickets.columns:
+                tickets = tickets[tickets["agent_id"].isin(valid_agents)]
+            _write(tickets, "tickets", conn, ("ticket_id", "subscriber_id"))
 
-    conn.commit()
-    conn.close()
-    print("Database built successfully at data/care.db")
+        usage = _rename_available(_load_csv(["monthly_usage.csv", "monthly_usage_raw.csv"]), {
+            "data_used_gb": ["data_gb"],
+        })
+        cols = ["subscriber_id", "month", "data_used_gb", "voice_minutes",
+                "sms_count", "overage_charges_inr"]
+        usage = usage[[c for c in cols if c in usage.columns]].drop_duplicates()
+        if valid_subs and "subscriber_id" in usage.columns:
+            usage = usage[usage["subscriber_id"].isin(valid_subs)]
+        if not usage.empty:
+            _write(usage, "monthly_usage", conn, ("subscriber_id", "month", "data_used_gb"))
+
+        counts = {
+            table: int(pd.read_sql_query(f"SELECT COUNT(*) AS n FROM {table}", conn)["n"].iloc[0])
+            for table in ("plans", "agents", "subscribers", "tickets", "monthly_usage")
+        }
+
+    print(f"Database built at {db_path}: {counts}")
+
 
 if __name__ == "__main__":
     build_database()
-    
