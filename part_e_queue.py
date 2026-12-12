@@ -23,14 +23,16 @@ def run_queue_evaluation():
         df_ext = pd.read_csv("outputs/extraction_results.csv")
         extractions = df_ext.to_dict(orient="records")
     else:
-        # Fallback synthetic queue data
-        extractions = [
-            {"ticket_id": f"T{i:04d}", "issue_type": "network" if i % 2 == 0 else "billing", "urgency": "urgent" if i % 3 == 0 else "normal"}
-            for i in range(1, 51)
-        ]
-        
+        raise FileNotFoundError(
+            "Extraction output is missing. Run part_e_extract.py before queue evaluation."
+        )
+
     df_queue = pd.DataFrame(extractions)
-    
+    if df_queue.empty:
+        raise ValueError("No extracted tickets are available for queue evaluation.")
+    if "urgency" not in df_queue.columns:
+        raise ValueError("Extraction output is missing the urgency field.")
+
     # Calculate priority scoring and sort queue
     urgency_weights = {"urgent": 3, "normal": 2, "low": 1}
     df_queue["priority_score"] = df_queue["urgency"].map(lambda x: urgency_weights.get(str(x).lower(), 1))
