@@ -45,16 +45,16 @@ def reconcile():
         FROM tickets WHERE {prio_col} = '{prio_val}' GROUP BY subscriber_id
     ),
     OctUsage AS (
-        SELECT subscriber_id, data_used_gb AS usage_oct_gb FROM monthly_usage WHERE month = '2024-10'
+        SELECT subscriber_id, data_used_gb AS usage_oct_gb FROM monthly_usage WHERE month = '2026-10'
     ),
     SepUsage AS (
-        SELECT subscriber_id, data_used_gb AS usage_sep_gb FROM monthly_usage WHERE month = '2024-09'
+        SELECT subscriber_id, data_used_gb AS usage_sep_gb FROM monthly_usage WHERE month = '2026-09'
     ),
     MovingAvg AS (
         SELECT subscriber_id, month, AVG(data_used_gb) OVER (PARTITION BY subscriber_id ORDER BY month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW) AS usage_3m_avg_gb FROM monthly_usage
     ),
     Oct3m AS (
-        SELECT subscriber_id, usage_3m_avg_gb FROM MovingAvg WHERE month = '2024-10'
+        SELECT subscriber_id, usage_3m_avg_gb FROM MovingAvg WHERE month = '2026-10'
     ),
     UsageTrends AS (
         SELECT 
