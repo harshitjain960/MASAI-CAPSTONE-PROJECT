@@ -153,3 +153,8 @@ streamlit run app.py
 - SQL/Pandas parity is explicitly marked `not_compared` until an equivalent independent Pandas feature calculation is implemented.
 - Statistical outputs are calculated from available data when the relevant scripts run. Verify the generated CSV/JSON files against the exact dataset used for submission; unsupported tests are explicitly marked as not run.
 - The guardrails are illustrative checks only and must not be treated as production security controls.
+
+
+### Automated verification
+
+A GitHub Actions workflow (`.github/workflows/ci.yml`) runs the reproducible data-generation and analysis pipeline, followed by the automated test suite, on pushes to the project branches and pull requests targeting `main`. Check the **Actions** tab for the latest result.
