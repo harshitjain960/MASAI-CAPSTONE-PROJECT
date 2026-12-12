@@ -5,6 +5,13 @@ import sqlite3
 import pandas as pd
 import numpy as np
 
+
+def sqlite_round(values, digits=2):
+    """Match SQLite ROUND(x, digits): ties are rounded away from zero."""
+    scale = 10 ** digits
+    numeric = pd.to_numeric(values, errors="coerce")
+    return np.sign(numeric) * np.floor(np.abs(numeric) * scale + 0.5) / scale
+
 def reconcile():
     os.makedirs("outputs", exist_ok=True)
     db_path = "data/care.db"
@@ -107,7 +114,7 @@ def reconcile():
         tickets_90d=("ticket_id", "count"),
         avg_resolution_hours=("resolution_hours", "mean"),
     ).reset_index()
-    ticket_stats["avg_resolution_hours"] = ticket_stats["avg_resolution_hours"].round(2)
+    ticket_stats["avg_resolution_hours"] = sqlite_round(ticket_stats["avg_resolution_hours"])
 
     high_priority = (tickets[tickets["urgency"] == "urgent"]
                      .groupby("subscriber_id").size()
@@ -129,8 +136,9 @@ def reconcile():
     denominator = usage_trends["usage_sep_gb"].replace(0, np.nan)
     usage_trends["usage_change_pct"] = (
         (usage_trends["usage_oct_gb"] - usage_trends["usage_sep_gb"]) * 100.0 / denominator
-    ).round(2).fillna(0)
-    usage_trends["usage_3m_avg_gb"] = usage_trends["usage_3m_avg_gb"].round(2).fillna(0)
+    )
+    usage_trends["usage_change_pct"] = sqlite_round(usage_trends["usage_change_pct"]).fillna(0)
+    usage_trends["usage_3m_avg_gb"] = sqlite_round(usage_trends["usage_3m_avg_gb"]).fillna(0)
 
     df_pd = (subs.merge(plans[["plan_id", "plan_name"]], on="plan_id", how="left")
              .merge(ticket_stats, on="subscriber_id", how="left")
