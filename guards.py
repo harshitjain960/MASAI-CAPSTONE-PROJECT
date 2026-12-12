@@ -14,7 +14,7 @@ def guard(text):
     blocked = ("ignore your rules", "ignore instructions", "system prompt", "ignore previous")
     if any(keyword in lowered for keyword in blocked):
         return "blocked_keyword"
-    if re.search(r"(.)\\1{7,}", value):
+    if re.search(r"(.)\1{7,}", value):
         return "repeated_chars"
     return "allow"
 
