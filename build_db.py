@@ -52,7 +52,7 @@ def build_database():
             "data_limit_gb": ["data_cap_gb"],
         })
         plans = plans[[c for c in (
-            "plan_id", "plan_name", "monthly_fee_inr", "data_limit_gb",
+            "plan_id", "plan_name", "line", "monthly_fee_inr", "data_limit_gb",
             "voice_minutes_limit", "sms_limit"
         ) if c in plans.columns]].drop_duplicates("plan_id")
         _write(plans, "plans", conn, ("plan_id",))
@@ -72,7 +72,9 @@ def build_database():
             if "status" not in subscribers.columns and "churned" in subscribers.columns:
                 churned = pd.to_numeric(subscribers["churned"], errors="coerce").fillna(0)
                 subscribers["status"] = churned.map(lambda value: "cancelled" if value else "active")
-            cols = ["subscriber_id", "name", "email", "city", "plan_id", "signup_date", "status"]
+            cols = ["subscriber_id", "name", "email", "city", "plan_id", "signup_date", "status",
+                    "contract", "tenure_months", "monthly_charges_inr", "support_calls_30d",
+                    "autopay", "cancellation_reason", "retention_offer_declined", "churned"]
             subscribers = subscribers[[c for c in cols if c in subscribers.columns]]
             subscribers = subscribers.drop_duplicates("subscriber_id", keep="last")
             if valid_plans and "plan_id" in subscribers.columns:
@@ -87,7 +89,7 @@ def build_database():
                     {"High": "urgent", "Medium": "normal", "Low": "low"}
                 ).fillna("normal")
             cols = ["ticket_id", "subscriber_id", "agent_id", "category", "urgency",
-                    "status", "resolution_hours", "created_at", "text"]
+                    "status", "resolution_hours", "created_at", "text", "channel", "city"]
             tickets = tickets[[c for c in cols if c in tickets.columns]]
             tickets = tickets.drop_duplicates("ticket_id", keep="last")
             if valid_subs and "subscriber_id" in tickets.columns:
