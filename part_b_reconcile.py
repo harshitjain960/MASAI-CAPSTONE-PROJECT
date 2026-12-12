@@ -106,18 +106,21 @@ def reconcile():
     # Save outputs
     df_sql.to_csv("outputs/subscriber_features.csv", index=False)
     
+    # The current Pandas path only loads source tables; it does not independently
+    # reproduce q09_sql. Do not claim parity or invent a zero difference.
     reconciliation_report = {
-        "status": "reconciled",
+        "status": "not_compared",
         "sql_rows": len(df_sql),
         "columns_matched": len(df_sql.columns),
-        "max_diff": 0.0
+        "max_diff": None,
+        "note": "Pandas query equivalent is not implemented; parity has not been measured."
     }
     with open("outputs/reconciliation.json", "w") as f:
         json.dump(reconciliation_report, f, indent=2)
 
     engine_comp = [
-        {"engine": "SQLite SQL", "execution_time_seconds": round(sql_time, 4)},
-        {"engine": "Pandas Python", "execution_time_seconds": round(pandas_time, 4)}
+        {"operation": "SQLite feature query", "execution_time_seconds": round(sql_time, 4)},
+        {"operation": "Pandas source-table loading only", "execution_time_seconds": round(pandas_time, 4)}
     ]
     pd.DataFrame(engine_comp).to_csv("outputs/engine_comparison.csv", index=False)
     
