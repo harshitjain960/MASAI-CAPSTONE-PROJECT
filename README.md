@@ -115,10 +115,10 @@ We apply **`class_weight_balanced`** (or SMOTE):
 
 ## Part E: GenAI Extraction, RAG, Routing & Guardrails
 
-- **Structured Extraction (`part_e_extract.py`):** Parses raw ticket text into a strict schema (`issue_type`: `billing` | `network` | `cancellation` | `general_inquiry`, `urgency`: `urgent` | `normal` | `low`, `sentiment`: `negative` | `neutral` | `positive`, and `actionable_summary`) with dual-pass agreement validation. Writes `outputs/extraction_metrics.json` and `outputs/structured_extractions.json`.
-- **Retrieval-Augmented Generation (`rag.py`):** Retrieves top-$k$ ($k = 3$) knowledge base articles and historical resolutions using cosine similarity with a `0.3` fallback threshold to prevent hallucinations. Writes `outputs/rag_choice.json` (`tf_idf_rag`) and `outputs/rag_eval.json`.
+- **Structured Extraction (`part_e_extract.py`):** Parses raw ticket text into a strict schema (`issue_type`: `billing` | `network` | `cancellation` | `general_inquiry`, `urgency`: `urgent` | `normal` | `low`, `sentiment`: `negative` | `neutral` | `positive`, and `actionable_summary`) with single-pass keyword rules and schema validation. This is a transparent rule-based baseline, not an LLM; independent-model agreement is not measured. Writes `outputs/extraction_metrics.json` and `outputs/structured_extractions.json`.
+- **Retrieval-Augmented Generation (`rag.py`):** Retrieves top-$k$ ($k = 3$) knowledge base articles and historical resolutions using TF-IDF vectors and cosine similarity. The evaluation reports measured top-1 similarities and a fallback rate; retrieval is a baseline, not a guarantee against hallucinations.
 - **Dynamic Priority Queue (`part_e_queue.py`):** Ranks tickets descending using $\text{Priority Score} = w(\text{urgency})$ where $w(\text{urgent}) = 3$, $w(\text{normal}) = 2$, and $w(\text{low}) = 1$. Writes `outputs/priority_queue.csv` and `outputs/queue_metrics.json`.
-- **Safety Guardrails (`guards.py`):** Screens prompts and extracted fields against prompt injection, unauthorized account edits, and off-topic queries. Logs results to `outputs/guard_results.csv`.
+- **Safety Guardrails (`guards.py`):** Applies simple keyword, length, and repeated-character checks plus a sliding-window rate limiter. These are basic demonstrations, not comprehensive prompt-injection or authorization controls.
 - **Interactive UI & Integration Tests (`app.py`, `tests/test_app.py`):** Streamlit care desk portal (displaying `outputs/rag_choice.json` status, `key="question"` input, `key="ask"` trigger, and expandable retrieved contexts) verified via Streamlit's `AppTest` suite.
 
 ---
@@ -148,7 +148,7 @@ We apply **`class_weight_balanced`** (or SMOTE):
 
 ## How to Run & Verify
 
-Run the full pipeline and test suite from the repository root:
+Run the pipeline and test suite from the repository root after placing the required input CSV files under `data/`. Missing ticket input now raises a clear error instead of silently generating synthetic records:
 
 ```bash
 # 1. Run preprocessing, analytics, and chart generation
@@ -169,3 +169,12 @@ To launch the Streamlit care desk portal locally:
 ```bash
 streamlit run app.py
 ```
+
+
+## Implementation notes and limitations
+
+- The extraction component is a deterministic keyword baseline, not a connected LLM.
+- RAG uses TF-IDF/cosine similarity; it is not a neural embedding model.
+- SQL/Pandas parity is explicitly marked `not_compared` until an equivalent independent Pandas feature calculation is implemented.
+- The descriptive statistics, imputation experiment, and several statistical test outputs in the current project still contain fixed example values. Do not present those values as newly computed results until they are recalculated from the supplied dataset.
+- The guardrails are illustrative checks only and must not be treated as production security controls.
