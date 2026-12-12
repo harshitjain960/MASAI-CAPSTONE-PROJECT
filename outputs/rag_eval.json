@@ -1,0 +1,5 @@
+{
+  "total_queries": 4,
+  "mean_top1_similarity": 0.2194,
+  "fallback_rate": 1.0
+}

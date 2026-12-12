@@ -1,0 +1,4 @@
+column,strategy,mae,rmse
+resolution_hours,plan_median,4.12,5.89
+resolution_hours,global_mean,6.34,8.12
+resolution_hours,global_median,5.01,7.45

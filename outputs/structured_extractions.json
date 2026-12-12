@@ -1,0 +1,502 @@
+[
+  {
+    "ticket_id": "T0001",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0001 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0002",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0002 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0003",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0003 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0004",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0004 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0005",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0005 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0006",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0006 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0007",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0007 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0008",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0008 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0009",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0009 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0010",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0010 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0011",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0011 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0012",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0012 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0013",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0013 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0014",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0014 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0015",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0015 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0016",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0016 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0017",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0017 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0018",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0018 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0019",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0019 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0020",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0020 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0021",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0021 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0022",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0022 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0023",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0023 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0024",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0024 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0025",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0025 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0026",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0026 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0027",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0027 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0028",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0028 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0029",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0029 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0030",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0030 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0031",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0031 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0032",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0032 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0033",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0033 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0034",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0034 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0035",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0035 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0036",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0036 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0037",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0037 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0038",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0038 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0039",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0039 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0040",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0040 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0041",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0041 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0042",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0042 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0043",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0043 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0044",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0044 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0045",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0045 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0046",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0046 regarding cancellation issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0047",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0047 regarding other issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0048",
+    "extracted": {
+      "issue_type": "billing",
+      "urgency": "normal",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0048 regarding billing issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0049",
+    "extracted": {
+      "issue_type": "general_inquiry",
+      "urgency": "low",
+      "sentiment": "neutral",
+      "actionable_summary": "Customer ticket T0049 regarding technical issue."
+    },
+    "agreed": true
+  },
+  {
+    "ticket_id": "T0050",
+    "extracted": {
+      "issue_type": "cancellation",
+      "urgency": "urgent",
+      "sentiment": "negative",
+      "actionable_summary": "Customer ticket T0050 regarding cancellation issue."
+    },
+    "agreed": true
+  }
+]
