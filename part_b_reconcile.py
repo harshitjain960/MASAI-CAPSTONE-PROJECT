@@ -102,6 +102,7 @@ def reconcile():
     tickets = pd.read_sql_query("SELECT * FROM tickets", conn)
     usage = pd.read_sql_query("SELECT * FROM monthly_usage", conn)
 
+    tickets["resolution_hours"] = pd.to_numeric(tickets["resolution_hours"], errors="coerce")
     ticket_stats = tickets.groupby("subscriber_id").agg(
         tickets_90d=("ticket_id", "count"),
         avg_resolution_hours=("resolution_hours", "mean"),
