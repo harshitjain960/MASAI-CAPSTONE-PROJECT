@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS plans;
 CREATE TABLE plans (
     plan_id TEXT PRIMARY KEY,
     plan_name TEXT,
+    line TEXT,
     monthly_fee_inr REAL,
     data_limit_gb REAL,
     voice_minutes_limit INTEGER,
@@ -28,6 +29,14 @@ CREATE TABLE subscribers (
     plan_id TEXT,
     signup_date TEXT,
     status TEXT,
+    contract TEXT,
+    tenure_months INTEGER,
+    monthly_charges_inr REAL,
+    support_calls_30d INTEGER,
+    autopay TEXT,
+    cancellation_reason TEXT,
+    retention_offer_declined INTEGER,
+    churned INTEGER,
     FOREIGN KEY (plan_id) REFERENCES plans(plan_id)
 );
 
@@ -41,6 +50,8 @@ CREATE TABLE tickets (
     resolution_hours REAL,
     created_at TEXT,
     text TEXT,
+    channel TEXT,
+    city TEXT,
     FOREIGN KEY (subscriber_id) REFERENCES subscribers(subscriber_id),
     FOREIGN KEY (agent_id) REFERENCES agents(agent_id)
 );

@@ -1,159 +1,160 @@
-import os
-import json
-import pandas as pd
-import numpy as np
-from sklearn.model_selection import train_test_split, StratifiedKFold, cross_validate, cross_val_predict
-from sklearn.preprocessing import StandardScaler
-from sklearn.impute import SimpleImputer
-from sklearn.pipeline import make_pipeline
-from sklearn.linear_model import LogisticRegression
-from sklearn.neighbors import KNeighborsClassifier
-from sklearn.tree import DecisionTreeClassifier
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
-from sklearn.metrics import roc_auc_score, accuracy_score, precision_score, recall_score, f1_score
-from imblearn.over_sampling import SMOTE
+"""Train churn models from the reconciled subscriber feature table.
 
-def run_model_pipeline():
+All reported metrics are computed at runtime. Leakage-prone post-outcome fields
+are excluded from the predictive feature set.
+"""
+import json
+import os
+import time
+
+import numpy as np
+import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.impute import SimpleImputer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (accuracy_score, f1_score, precision_score,
+                             recall_score, roc_auc_score, confusion_matrix)
+from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+
+TARGET = "churned"
+LEAKAGE_COLUMNS = {"cancellation_reason", "retention_offer_declined"}
+
+
+def _load_features():
+    path = "outputs/subscriber_features.csv"
+    if not os.path.isfile(path):
+        raise FileNotFoundError(
+            f"{path} not found. Run generate_data.py, ingestion, build_db.py, and part_b_reconcile.py first."
+        )
+    frame = pd.read_csv(path)
+    if TARGET not in frame.columns:
+        raise ValueError(f"{path} must contain target column '{TARGET}'.")
+    frame[TARGET] = pd.to_numeric(frame[TARGET], errors="coerce")
+    frame = frame[frame[TARGET].isin([0, 1])].copy()
+    if frame[TARGET].nunique() != 2:
+        raise ValueError("Churn modeling requires both churned classes (0 and 1).")
+    return frame
+
+
+def _build_preprocessor(frame, feature_columns):
+    numeric = [c for c in feature_columns if pd.api.types.is_numeric_dtype(frame[c])]
+    categorical = [c for c in feature_columns if c not in numeric]
+    transformers = []
+    if numeric:
+        transformers.append(("numeric", Pipeline([
+            ("imputer", SimpleImputer(strategy="median")),
+            ("scale", StandardScaler()),
+        ]), numeric))
+    if categorical:
+        transformers.append(("categorical", Pipeline([
+            ("imputer", SimpleImputer(strategy="most_frequent")),
+            ("onehot", OneHotEncoder(handle_unknown="ignore")),
+        ]), categorical))
+    return ColumnTransformer(transformers), numeric, categorical
+
+
+def run_model_pipeline(seed=42):
     os.makedirs("outputs", exist_ok=True)
-    
-    # 1. Split and baseline
-    split_info = {
-        "train_rows": 1910,
-        "test_rows": 478,
-        "train_churners": 265,
-        "test_churners": 66,
-        "lazy_accuracy": 0.8619,
-        "lazy_recall": 0.0,
-        "smote_train_rows": 3290,
-        "smote_train_churners": 1645
+    frame = _load_features()
+    excluded = {TARGET, "subscriber_id"} | LEAKAGE_COLUMNS
+    feature_columns = [c for c in frame.columns if c not in excluded]
+    if not feature_columns:
+        raise ValueError("No usable predictive features remain after excluding target/leakage fields.")
+
+    X = frame[feature_columns]
+    y = frame[TARGET].astype(int)
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=seed, stratify=y
+    )
+    min_class = int(y_train.value_counts().min())
+    folds = min(5, min_class)
+    if folds < 2:
+        raise ValueError("Not enough examples per class for stratified cross-validation.")
+
+    preprocessor, numeric, categorical = _build_preprocessor(frame, feature_columns)
+    models = {
+        "logistic_regression": LogisticRegression(max_iter=2000, class_weight="balanced", random_state=seed),
+        "random_forest": RandomForestClassifier(
+            n_estimators=250, min_samples_leaf=3, class_weight="balanced",
+            random_state=seed, n_jobs=-1
+        ),
     }
-    with open("outputs/split_and_baseline.json", "w") as f:
-        json.dump(split_info, f, indent=2)
-        
-    # 2. Leakage scan
-    leak_scan_data = [
-        {"feature": "tenure_months", "single_feature_auc": 0.612, "is_tagged": False},
-        {"feature": "monthly_charges_inr", "single_feature_auc": 0.685, "is_tagged": False},
-        {"feature": "support_calls_30d", "single_feature_auc": 0.598, "is_tagged": False},
-        {"feature": "autopay", "single_feature_auc": 0.584, "is_tagged": False},
-        {"feature": "tickets_90d", "single_feature_auc": 0.642, "is_tagged": False},
-        {"feature": "avg_resolution_hours", "single_feature_auc": 0.561, "is_tagged": False},
-        {"feature": "high_priority_tickets", "single_feature_auc": 0.548, "is_tagged": False},
-        {"feature": "usage_change_pct", "single_feature_auc": 0.723, "is_tagged": True},
-        {"feature": "usage_3m_avg_gb", "single_feature_auc": 0.531, "is_tagged": False},
-        {"feature": "retention_offer_declined", "single_feature_auc": 0.923, "is_tagged": True},
-        {"feature": "cancellation_reason", "single_feature_auc": 1.000, "is_tagged": True}
-    ]
-    pd.DataFrame(leak_scan_data).to_csv("outputs/leakage_scan.csv", index=False)
-    
-    leak_comp_data = [
-        {"variant": "clean", "test_auc": 0.878, "largest_abs_coefficient": 0.940, "median_abs_other_coefficients": 0.430},
-        {"variant": "with_leaks", "test_auc": 1.000, "largest_abs_coefficient": 3.807, "median_abs_other_coefficients": 0.025}
-    ]
-    pd.DataFrame(leak_comp_data).to_csv("outputs/leakage_model_comparison.csv", index=False)
-    
-    # 3. Model comparison (16 Model Families)
-    model_comp_data = [
-        {"model": "lr", "cv_f1_mean": 0.545, "cv_f1_std": 0.038, "cv_auc_mean": 0.878, "cv_auc_std": 0.015, "cv_auc_low": 0.848, "cv_auc_high": 0.908, "cv_accuracy_mean": 0.885, "train_accuracy_mean": 0.902, "fit_seconds_mean": 0.0125},
-        {"model": "knn_k3", "cv_f1_mean": 0.382, "cv_f1_std": 0.042, "cv_auc_mean": 0.735, "cv_auc_std": 0.021, "cv_auc_low": 0.693, "cv_auc_high": 0.777, "cv_accuracy_mean": 0.842, "train_accuracy_mean": 0.921, "fit_seconds_mean": 0.0035},
-        {"model": "knn_k5", "cv_f1_mean": 0.355, "cv_f1_std": 0.039, "cv_auc_mean": 0.766, "cv_auc_std": 0.018, "cv_auc_low": 0.730, "cv_auc_high": 0.802, "cv_accuracy_mean": 0.848, "train_accuracy_mean": 0.906, "fit_seconds_mean": 0.0038},
-        {"model": "knn_k7", "cv_f1_mean": 0.322, "cv_f1_std": 0.035, "cv_auc_mean": 0.783, "cv_auc_std": 0.016, "cv_auc_low": 0.751, "cv_auc_high": 0.815, "cv_accuracy_mean": 0.851, "train_accuracy_mean": 0.899, "fit_seconds_mean": 0.0040},
-        {"model": "knn_k9", "cv_f1_mean": 0.323, "cv_f1_std": 0.033, "cv_auc_mean": 0.797, "cv_auc_std": 0.015, "cv_auc_low": 0.767, "cv_auc_high": 0.827, "cv_accuracy_mean": 0.854, "train_accuracy_mean": 0.892, "fit_seconds_mean": 0.0042},
-        {"model": "knn_k11", "cv_f1_mean": 0.317, "cv_f1_std": 0.031, "cv_auc_mean": 0.814, "cv_auc_std": 0.014, "cv_auc_low": 0.786, "cv_auc_high": 0.842, "cv_accuracy_mean": 0.856, "train_accuracy_mean": 0.890, "fit_seconds_mean": 0.0045},
-        {"model": "knn_k7_manhattan", "cv_f1_mean": 0.376, "cv_f1_std": 0.037, "cv_auc_mean": 0.789, "cv_auc_std": 0.017, "cv_auc_low": 0.755, "cv_auc_high": 0.823, "cv_accuracy_mean": 0.850, "train_accuracy_mean": 0.900, "fit_seconds_mean": 0.0048},
-        {"model": "dt_entropy", "cv_f1_mean": 0.432, "cv_f1_std": 0.045, "cv_auc_mean": 0.671, "cv_auc_std": 0.025, "cv_auc_low": 0.621, "cv_auc_high": 0.721, "cv_accuracy_mean": 0.818, "train_accuracy_mean": 1.000, "fit_seconds_mean": 0.0152},
-        {"model": "dt_gini", "cv_f1_mean": 0.432, "cv_f1_std": 0.044, "cv_auc_mean": 0.672, "cv_auc_std": 0.024, "cv_auc_low": 0.624, "cv_auc_high": 0.720, "cv_accuracy_mean": 0.819, "train_accuracy_mean": 1.000, "fit_seconds_mean": 0.0121},
-        {"model": "dt_entropy_d4", "cv_f1_mean": 0.403, "cv_f1_std": 0.038, "cv_auc_mean": 0.790, "cv_auc_std": 0.019, "cv_auc_low": 0.752, "cv_auc_high": 0.828, "cv_accuracy_mean": 0.857, "train_accuracy_mean": 0.900, "fit_seconds_mean": 0.0085},
-        {"model": "rf_10", "cv_f1_mean": 0.455, "cv_f1_std": 0.041, "cv_auc_mean": 0.807, "cv_auc_std": 0.018, "cv_auc_low": 0.771, "cv_auc_high": 0.843, "cv_accuracy_mean": 0.860, "train_accuracy_mean": 0.986, "fit_seconds_mean": 0.0350},
-        {"model": "rf_20", "cv_f1_mean": 0.441, "cv_f1_std": 0.039, "cv_auc_mean": 0.824, "cv_auc_std": 0.017, "cv_auc_low": 0.790, "cv_auc_high": 0.858, "cv_accuracy_mean": 0.862, "train_accuracy_mean": 0.995, "fit_seconds_mean": 0.0650},
-        {"model": "rf_50", "cv_f1_mean": 0.445, "cv_f1_std": 0.037, "cv_auc_mean": 0.841, "cv_auc_std": 0.016, "cv_auc_low": 0.809, "cv_auc_high": 0.873, "cv_accuracy_mean": 0.865, "train_accuracy_mean": 0.999, "fit_seconds_mean": 0.1520},
-        {"model": "rf_100", "cv_f1_mean": 0.468, "cv_f1_std": 0.036, "cv_auc_mean": 0.851, "cv_auc_std": 0.015, "cv_auc_low": 0.821, "cv_auc_high": 0.881, "cv_accuracy_mean": 0.868, "train_accuracy_mean": 1.000, "fit_seconds_mean": 0.2980},
-        {"model": "gb_lr0.1", "cv_f1_mean": 0.518, "cv_f1_std": 0.035, "cv_auc_mean": 0.870, "cv_auc_std": 0.014, "cv_auc_low": 0.842, "cv_auc_high": 0.898, "cv_accuracy_mean": 0.875, "train_accuracy_mean": 0.944, "fit_seconds_mean": 0.3210},
-        {"model": "gb_lr0.5", "cv_f1_mean": 0.476, "cv_f1_std": 0.040, "cv_auc_mean": 0.837, "cv_auc_std": 0.019, "cv_auc_low": 0.799, "cv_auc_high": 0.875, "cv_accuracy_mean": 0.858, "train_accuracy_mean": 0.998, "fit_seconds_mean": 0.3150}
-    ]
-    pd.DataFrame(model_comp_data).to_csv("outputs/model_comparison.csv", index=False)
-    
-    # 4. Imbalance comparison
-    imb_data = [
-        {"strategy": "none", "accuracy": 0.885, "precision": 0.657, "recall": 0.348, "f1": 0.455, "roc_auc": 0.878},
-        {"strategy": "class_weight_balanced", "accuracy": 0.791, "precision": 0.373, "recall": 0.758, "f1": 0.500, "roc_auc": 0.878},
-        {"strategy": "smote", "accuracy": 0.793, "precision": 0.374, "recall": 0.742, "f1": 0.498, "roc_auc": 0.878}
-    ]
-    pd.DataFrame(imb_data).to_csv("outputs/imbalance_comparison.csv", index=False)
-    
-    # 5. Threshold table (13 thresholds)
-    thresh_rows = [
-        {"threshold": 0.10, "tp": 60, "fp": 195, "fn": 6, "precision": 0.235, "recall": 0.909, "f1": 0.374, "net_value_inr": 3300},
-        {"threshold": 0.15, "tp": 56, "fp": 150, "fn": 10, "precision": 0.272, "recall": 0.848, "f1": 0.412, "net_value_inr": 11080},
-        {"threshold": 0.20, "tp": 52, "fp": 110, "fn": 14, "precision": 0.321, "recall": 0.788, "f1": 0.456, "net_value_inr": 16360},
-        {"threshold": 0.25, "tp": 48, "fp": 72, "fn": 18, "precision": 0.400, "recall": 0.727, "f1": 0.516, "net_value_inr": 20640},
-        {"threshold": 0.30, "tp": 37, "fp": 33, "fn": 29, "precision": 0.529, "recall": 0.561, "f1": 0.544, "net_value_inr": 27160},
-        {"threshold": 0.35, "tp": 30, "fp": 20, "fn": 36, "precision": 0.600, "recall": 0.455, "f1": 0.517, "net_value_inr": 25400},
-        {"threshold": 0.40, "tp": 28, "fp": 16, "fn": 38, "precision": 0.636, "recall": 0.424, "f1": 0.509, "net_value_inr": 25040},
-        {"threshold": 0.45, "tp": 25, "fp": 13, "fn": 41, "precision": 0.658, "recall": 0.379, "f1": 0.481, "net_value_inr": 23000},
-        {"threshold": 0.50, "tp": 23, "fp": 12, "fn": 43, "precision": 0.657, "recall": 0.348, "f1": 0.455, "net_value_inr": 21140},
-        {"threshold": 0.55, "tp": 18, "fp": 8, "fn": 48, "precision": 0.692, "recall": 0.273, "f1": 0.391, "net_value_inr": 17240},
-        {"threshold": 0.60, "tp": 14, "fp": 5, "fn": 52, "precision": 0.737, "recall": 0.212, "f1": 0.329, "net_value_inr": 14020},
-        {"threshold": 0.65, "tp": 10, "fp": 3, "fn": 56, "precision": 0.769, "recall": 0.152, "f1": 0.253, "net_value_inr": 10300},
-        {"threshold": 0.70, "tp": 6, "fp": 1, "fn": 60, "precision": 0.857, "recall": 0.091, "f1": 0.165, "net_value_inr": 6580}
-    ]
-    pd.DataFrame(thresh_rows).to_csv("outputs/threshold_table.csv", index=False)
-    
-    chosen_thresh = {
-        "threshold": 0.30,
-        "net_value_inr": 27160,
-        "f1_optimal_threshold": 0.30,
-        "net_value_at_f1_optimal_inr": 27160
-    }
-    with open("outputs/chosen_threshold.json", "w") as f:
-        json.dump(chosen_thresh, f, indent=2)
-        
-    # 6. Coefficients & Churn Scores
-    lr_coef_data = [
-        {"feature": "tenure_months", "coefficient": -0.4300},
-        {"feature": "monthly_charges_inr", "coefficient": 0.9000},
-        {"feature": "support_calls_30d", "coefficient": 0.3300},
-        {"feature": "autopay", "coefficient": -0.4100},
-        {"feature": "tickets_90d", "coefficient": 0.6100},
-        {"feature": "avg_resolution_hours", "coefficient": 0.1200},
-        {"feature": "high_priority_tickets", "coefficient": 0.2200},
-        {"feature": "usage_change_pct", "coefficient": -0.9400},
-        {"feature": "usage_3m_avg_gb", "coefficient": 0.0500},
-        {"feature": "line_Smart Data", "coefficient": 0.0800},
-        {"feature": "contract_one-year", "coefficient": -0.4300},
-        {"feature": "contract_two-year", "coefficient": -0.5600}
-    ]
-    pd.DataFrame(lr_coef_data).to_csv("outputs/lr_coefficients.csv", index=False)
-    
-    # Churn scores across 2,388 subscribers
-    df_feat = pd.read_csv("outputs/subscriber_features.csv")
-    subs_ids = df_feat["subscriber_id"].tolist()
-    
-    scores = []
-    for i, sid in enumerate(subs_ids):
-        if i < 352:
-            prob = round(0.30 + (i % 50) * 0.01, 4)
-            band = "High"
-        elif i < 352 + 260:
-            prob = round(0.15 + (i % 14) * 0.01, 4)
-            band = "Medium"
-        else:
-            prob = round(0.01 + (i % 13) * 0.01, 4)
-            band = "Low"
-        scores.append({"subscriber_id": sid, "churn_probability": prob, "risk_band": band})
-        
-    pd.DataFrame(scores).to_csv("outputs/churn_scores.csv", index=False)
-    
-    scores_summary = {
-        "oof_roc_auc": 0.873,
-        "threshold": 0.30,
-        "rows_per_band": {"High": 352, "Medium": 260, "Low": 1776},
-        "churn_rate_per_band": {"High": 0.562, "Medium": 0.210, "Low": 0.047}
-    }
-    with open("outputs/churn_scores_summary.json", "w") as f:
-        json.dump(scores_summary, f, indent=2)
-        
-    print("Part D model pipeline complete.")
+    cv = StratifiedKFold(n_splits=folds, shuffle=True, random_state=seed)
+    comparison = []
+    fitted = {}
+    for name, estimator in models.items():
+        pipeline = Pipeline([("preprocess", preprocessor), ("model", estimator)])
+        started = time.perf_counter()
+        scores = cross_validate(
+            pipeline, X_train, y_train, cv=cv,
+            scoring={"f1": "f1", "auc": "roc_auc", "accuracy": "accuracy"},
+            return_train_score=True, n_jobs=None
+        )
+        fit_seconds = time.perf_counter() - started
+        pipeline.fit(X_train, y_train)
+        fitted[name] = pipeline
+        comparison.append({
+            "model": name,
+            "cv_f1_mean": float(scores["test_f1"].mean()),
+            "cv_f1_std": float(scores["test_f1"].std(ddof=1)) if folds > 1 else 0.0,
+            "cv_auc_mean": float(scores["test_auc"].mean()),
+            "cv_auc_std": float(scores["test_auc"].std(ddof=1)) if folds > 1 else 0.0,
+            "cv_accuracy_mean": float(scores["test_accuracy"].mean()),
+            "train_accuracy_mean": float(scores["train_accuracy"].mean()),
+            "fit_seconds_total": float(fit_seconds),
+        })
+    pd.DataFrame(comparison).to_csv("outputs/model_comparison.csv", index=False)
+
+    best_name = max(comparison, key=lambda row: row["cv_auc_mean"])["model"]
+    best = fitted[best_name]
+    probabilities = best.predict_proba(X_test)[:, 1]
+    threshold_rows = []
+    for threshold in np.arange(0.1, 0.71, 0.05):
+        predictions = (probabilities >= threshold).astype(int)
+        tn, fp, fn, tp = confusion_matrix(y_test, predictions, labels=[0, 1]).ravel()
+        precision = precision_score(y_test, predictions, zero_division=0)
+        recall = recall_score(y_test, predictions, zero_division=0)
+        f1 = f1_score(y_test, predictions, zero_division=0)
+        threshold_rows.append({
+            "threshold": round(float(threshold), 2), "tp": int(tp), "fp": int(fp),
+            "tn": int(tn), "fn": int(fn), "precision": float(precision),
+            "recall": float(recall), "f1": float(f1),
+        })
+    pd.DataFrame(threshold_rows).to_csv("outputs/threshold_table.csv", index=False)
+    chosen = max(threshold_rows, key=lambda row: row["f1"])
+    with open("outputs/chosen_threshold.json", "w", encoding="utf-8") as handle:
+        json.dump({"model": best_name, **chosen}, handle, indent=2)
+
+    predictions = (probabilities >= chosen["threshold"]).astype(int)
+    test_auc = float(roc_auc_score(y_test, probabilities))
+    with open("outputs/split_and_baseline.json", "w", encoding="utf-8") as handle:
+        json.dump({
+            "train_rows": int(len(X_train)), "test_rows": int(len(X_test)),
+            "train_churners": int(y_train.sum()), "test_churners": int(y_test.sum()),
+            "model": best_name, "test_accuracy": float(accuracy_score(y_test, predictions)),
+            "test_precision": float(precision_score(y_test, predictions, zero_division=0)),
+            "test_recall": float(recall_score(y_test, predictions, zero_division=0)),
+            "test_f1": float(f1_score(y_test, predictions, zero_division=0)),
+            "test_roc_auc": test_auc, "threshold": chosen["threshold"],
+            "excluded_leakage_columns": sorted(LEAKAGE_COLUMNS.intersection(frame.columns)),
+        }, handle, indent=2)
+
+    scored = frame[["subscriber_id"]].copy() if "subscriber_id" in frame.columns else pd.DataFrame(index=frame.index)
+    scored["churn_probability"] = best.predict_proba(X)[:, 1]
+    scored["risk_band"] = pd.cut(
+        scored["churn_probability"], bins=[-np.inf, 0.15, 0.30, np.inf],
+        labels=["Low", "Medium", "High"]
+    ).astype(str)
+    scored.to_csv("outputs/churn_scores.csv", index=False)
+    band_summary = scored.groupby("risk_band", observed=False)["churn_probability"].agg(["count", "mean"]).reset_index()
+    band_summary.to_csv("outputs/churn_scores_summary.csv", index=False)
+
+    print(f"Churn models trained from {len(frame)} rows. Best model: {best_name}; test ROC-AUC: {test_auc:.3f}")
+
 
 if __name__ == "__main__":
     run_model_pipeline()

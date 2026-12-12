@@ -20,6 +20,8 @@ def run_ingestion():
     # 3. Ingest subscribers
     if os.path.exists("data/subscribers_raw.csv") and os.path.getsize("data/subscribers_raw.csv") > 0:
         subs_df = pd.read_csv("data/subscribers_raw.csv")
+    elif os.path.exists("data/raw_subscribers.csv") and os.path.getsize("data/raw_subscribers.csv") > 0:
+        subs_df = pd.read_csv("data/raw_subscribers.csv")
         subs_df.to_csv("data/raw/subscribers.csv", index=False)
     elif os.path.exists("data/subscribers.csv") and os.path.getsize("data/subscribers.csv") > 0:
         subs_df = pd.read_csv("data/subscribers.csv")
@@ -31,7 +33,7 @@ def run_ingestion():
     try:
         tickets_list = api.fetch_tickets()
     except Exception as e:
-        if "Authentication" in str(e) or "401" in str(e):
+        if isinstance(e, PermissionError) or "Authentication" in str(e) or "401" in str(e):
             auth_failure_retried = True
             api.authenticate()
             tickets_list = api.fetch_tickets()
@@ -39,6 +41,9 @@ def run_ingestion():
             raise e
             
     tickets_df = pd.DataFrame(tickets_list)
+    if "priority" in tickets_df.columns and "urgency" not in tickets_df.columns:
+        priority_map = {"High": "urgent", "Medium": "normal", "Low": "low"}
+        tickets_df["urgency"] = tickets_df["priority"].map(priority_map).fillna("normal")
     tickets_df.to_csv("data/raw/tickets.csv", index=False)
     
     # 5. Ingest monthly usage
